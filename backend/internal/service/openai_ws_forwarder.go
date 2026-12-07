@@ -245,6 +245,7 @@ func (e *OpenAIWSClientCloseError) Reason() string {
 type OpenAIWSIngressHooks struct {
 	// Observe successful downstream frames for bounded Pro conversation records.
 	AfterResponseFrame func(turn int, payload []byte)
+	BridgeHistory      *ResponsesWSBridgeHistory
 	// ClientLifecycleContext is the request context before an ingress lease
 	// adds its independent cancellation signal. Downstream writes bind to it
 	// so shutdown and disconnect cancellation remain direct during lease loss.
