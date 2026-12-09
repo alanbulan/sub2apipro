@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   shell:
-    runs-on: macos-15
+    # Preserve macOS/BSD shell coverage while avoiding the constrained arm64 pool.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v6
       - name: Check deployment scripts
