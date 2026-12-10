@@ -43,8 +43,9 @@ git config remote.upstream.fetch '+refs/heads/main:refs/remotes/upstream/main'
 ## 保留范围与数据库
 
 保护清单覆盖 24 主题、白标、记住登录、飞书、邮箱回填、员工 Key、批量充值、
-独立会话记录、用户账号池和智商检测。共享接口继续合入官方修改，同时保留
-这些功能的接入点。CI 可以调整已有行，但必须保留当前官方及 Pro 检查契约；
+独立会话记录、用户账号池、智商检测和 API 密钥一键导入 Magpie。共享接口继续
+合入官方修改；保留 API 密钥页独立的 Magpie 入口、双语文案和对应回归测试。
+CI 可以调整已有行，但必须保留当前官方及 Pro 检查契约；
 已删除旧分支的历史任务矩阵和“只能追加 CI 行”的规定。
 
 `custom/legacy-migrations/manifest.json` 记录迁移前 461 个 SQL 的来源、原始哈希

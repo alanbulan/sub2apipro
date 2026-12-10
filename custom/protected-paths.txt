@@ -173,3 +173,7 @@ frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.results.spec
 
 # Real canonical repositories must participate in employee key provisioning transactions.
 backend/internal/repository/feishu_key_transaction_test.go
+
+# Magpie desktop import. KeysView and its translations continue merging upstream.
+frontend/src/utils/magpieImport.ts
+frontend/src/utils/__tests__/magpieImport.spec.ts

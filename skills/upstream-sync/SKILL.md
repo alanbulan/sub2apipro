@@ -27,6 +27,8 @@ exact reported SHA. Preserve these Pro behaviors while accepting canonical fixes
   Account credentials, emails, proxies and upstream error bodies remain private.
 - Manual and scheduled IQ questions/probes, bounded execution and history. Do not
   bring back old smart-operations, automatic penalties, ticket harvesting or bots.
+- Magpie desktop import from the API key row. Keep it independent of CC Switch
+  and retain the button, translations and click regression when merging shared files.
 
 Protected dedicated files stay byte-identical in unattended updates. Shared
 wiring, schemas, routes, translations and auth storage callers must merge both
