@@ -125,6 +125,21 @@ func (s *ScheduledTestRunnerService) runDuePlans() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	// Retries must run even when every actionable account has been disabled.
+	var wg sync.WaitGroup
+	if s.scheduledSvc != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range scheduledTestDefaultMaxWorkers {
+				if !s.deliverProbeWebhook(ctx, 0) {
+					break
+				}
+			}
+		}()
+	}
+	defer wg.Wait()
+
 	now := time.Now()
 	plans, err := s.planRepo.ListDue(ctx, now)
 	if err != nil {
@@ -138,7 +153,6 @@ func (s *ScheduledTestRunnerService) runDuePlans() {
 	logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] found %d due plans", len(plans))
 
 	sem := make(chan struct{}, scheduledTestDefaultMaxWorkers)
-	var wg sync.WaitGroup
 
 	for _, plan := range plans {
 		sem <- struct{}{}
@@ -149,8 +163,6 @@ func (s *ScheduledTestRunnerService) runDuePlans() {
 			s.runOnePlan(ctx, p)
 		}(plan)
 	}
-
-	wg.Wait()
 }
 
 func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *ScheduledTestPlan) {
@@ -172,7 +184,7 @@ func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *Sched
 	persistCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	for _, result := range results {
-		if err := s.scheduledSvc.SaveResult(persistCtx, plan.ID, plan.MaxResults, result); err != nil {
+		if err := s.saveScheduledResult(persistCtx, plan, result); err != nil {
 			logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d SaveResult error: %v", plan.ID, err)
 		}
 
@@ -188,7 +200,7 @@ func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *Sched
 		return
 	}
 
-	if err := s.planRepo.UpdateAfterRun(persistCtx, plan.ID, time.Now(), nextRun); err != nil {
+	if err := s.planRepo.UpdateAfterRun(persistCtx, plan.ID, time.Now(), nextRun, plan.UpdatedAt); err != nil {
 		logger.LegacyPrintf("service.scheduled_test_runner", "[ScheduledTestRunner] plan=%d UpdateAfterRun error: %v", plan.ID, err)
 	}
 }

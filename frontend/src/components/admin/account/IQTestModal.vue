@@ -40,7 +40,14 @@
 
       <div v-if="testMode === 'probe'" class="space-y-4" data-testid="probe-panel">
         <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('admin.accounts.pelicanTest.probe.intro') }}</p>
-        <p class="text-xs text-gray-500 dark:text-gray-400" data-testid="probe-schedule-hint">{{ t('admin.accounts.pelicanTest.probe.scheduleHint') }}</p>
+        <button v-if="probeSupported && !poolContext" type="button" class="btn btn-secondary text-sm"
+          data-testid="probe-schedule" :disabled="running" @click="showProbePlans = !showProbePlans">
+          {{ t('admin.scheduledTests.probeSchedule') }}
+        </button>
+        <ScheduledTestsPanel v-if="showProbePlans && probeSupported && !poolContext && account" :key="account.id"
+          :show="true" embedded :account-id="account.id" :default-model="modelId" :model-options="[]"
+          :pelican-config="{ question_kind: 'state_probe', prompt: '', reasoning_effort: 'medium', parallel_count: 1 }"
+          :disabled="running" @preview="selectMode('question'); previewScheduled($event)" />
         <div v-if="!probeSupported" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/20 dark:text-amber-200" data-testid="probe-unsupported">
           {{ t('admin.accounts.pelicanTest.probe.unsupported') }}
         </div>
@@ -384,6 +391,7 @@ let testRevision = 0
 const testMode = ref<TestMode>('question')
 const probeResults = ref<OpenAICodexStateProbeResult[]>([])
 const probeError = ref('')
+const showProbePlans = ref(false)
 
 const deliveryContract = computed(() => questionContract(questionKind.value))
 const questionOptions = computed(() => ['candy', 'pelican'].map(value => ({ value, label: t(`admin.accounts.pelicanTest.${value}Question`) })))
@@ -741,6 +749,7 @@ watch(() => [props.show, account.value?.id, props.poolContext?.groupId] as const
     runs.value = []
     controllers.get(PROBE_CONTROLLER_KEY)?.abort()
     testMode.value = 'question'
+    showProbePlans.value = false
     probeResults.value = []
     probeError.value = ''
     void loadModels()

@@ -20,22 +20,26 @@ func NewScheduledTestHandler(scheduledTestSvc *service.ScheduledTestService) *Sc
 }
 
 type createScheduledTestPlanRequest struct {
-	AccountID      int64                      `json:"account_id" binding:"required"`
-	ModelID        string                     `json:"model_id"`
-	CronExpression string                     `json:"cron_expression" binding:"required"`
-	Enabled        *bool                      `json:"enabled"`
-	MaxResults     int                        `json:"max_results"`
-	AutoRecover    *bool                      `json:"auto_recover"`
-	PelicanConfig  *service.PelicanTestConfig `json:"pelican_config"`
+	DisableOnDegraded  bool                       `json:"disable_on_degraded"`
+	DegradedWebhookURL string                     `json:"degraded_webhook_url"`
+	AccountID          int64                      `json:"account_id" binding:"required"`
+	ModelID            string                     `json:"model_id"`
+	CronExpression     string                     `json:"cron_expression" binding:"required"`
+	Enabled            *bool                      `json:"enabled"`
+	MaxResults         int                        `json:"max_results"`
+	AutoRecover        *bool                      `json:"auto_recover"`
+	PelicanConfig      *service.PelicanTestConfig `json:"pelican_config"`
 }
 
 type updateScheduledTestPlanRequest struct {
-	ModelID        string                     `json:"model_id"`
-	CronExpression string                     `json:"cron_expression"`
-	Enabled        *bool                      `json:"enabled"`
-	MaxResults     int                        `json:"max_results"`
-	AutoRecover    *bool                      `json:"auto_recover"`
-	PelicanConfig  *service.PelicanTestConfig `json:"pelican_config"`
+	DisableOnDegraded  *bool                      `json:"disable_on_degraded"`
+	DegradedWebhookURL *string                    `json:"degraded_webhook_url"`
+	ModelID            string                     `json:"model_id"`
+	CronExpression     string                     `json:"cron_expression"`
+	Enabled            *bool                      `json:"enabled"`
+	MaxResults         int                        `json:"max_results"`
+	AutoRecover        *bool                      `json:"auto_recover"`
+	PelicanConfig      *service.PelicanTestConfig `json:"pelican_config"`
 }
 
 // ListByAccount GET /admin/accounts/:id/scheduled-test-plans
@@ -63,12 +67,14 @@ func (h *ScheduledTestHandler) Create(c *gin.Context) {
 	}
 
 	plan := &service.ScheduledTestPlan{
-		AccountID:      req.AccountID,
-		PelicanConfig:  req.PelicanConfig,
-		ModelID:        req.ModelID,
-		CronExpression: req.CronExpression,
-		Enabled:        true,
-		MaxResults:     req.MaxResults,
+		DisableOnDegraded:  req.DisableOnDegraded,
+		DegradedWebhookURL: req.DegradedWebhookURL,
+		AccountID:          req.AccountID,
+		PelicanConfig:      req.PelicanConfig,
+		ModelID:            req.ModelID,
+		CronExpression:     req.CronExpression,
+		Enabled:            true,
+		MaxResults:         req.MaxResults,
 	}
 	if req.Enabled != nil {
 		plan.Enabled = *req.Enabled
@@ -123,6 +129,19 @@ func (h *ScheduledTestHandler) Update(c *gin.Context) {
 
 	if req.PelicanConfig != nil {
 		existing.PelicanConfig = req.PelicanConfig
+		if req.PelicanConfig.QuestionKind != service.OpenAICodexStateProbeQuestionKind {
+			existing.DisableOnDegraded = false
+			existing.DegradedWebhookURL = ""
+		}
+	}
+	if req.DisableOnDegraded != nil {
+		existing.DisableOnDegraded = *req.DisableOnDegraded
+		if !existing.DisableOnDegraded {
+			existing.DegradedWebhookURL = ""
+		}
+	}
+	if req.DegradedWebhookURL != nil {
+		existing.DegradedWebhookURL = *req.DegradedWebhookURL
 	}
 	updated, err := h.scheduledTestSvc.UpdatePlan(c.Request.Context(), existing)
 	if err != nil {

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -29,6 +31,9 @@ func NewScheduledTestService(
 
 // CreatePlan validates the cron expression, computes next_run_at, and persists the plan.
 func (s *ScheduledTestService) CreatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
+	if err := validateProbeActions(plan); err != nil {
+		return nil, err
+	}
 	if err := validateIntelligencePlan(plan); err != nil {
 		return nil, err
 	}
@@ -57,6 +62,9 @@ func (s *ScheduledTestService) ListPlansByAccount(ctx context.Context, accountID
 
 // UpdatePlan validates cron and updates the plan.
 func (s *ScheduledTestService) UpdatePlan(ctx context.Context, plan *ScheduledTestPlan) (*ScheduledTestPlan, error) {
+	if err := validateProbeActions(plan); err != nil {
+		return nil, err
+	}
 	if err := validateIntelligencePlan(plan); err != nil {
 		return nil, err
 	}
@@ -95,6 +103,14 @@ func (s *ScheduledTestService) SaveResult(ctx context.Context, planID int64, max
 }
 
 func computeNextRun(cronExpr string, from time.Time) (time.Time, error) {
+	// A minute interval must not restart at the top of every hour like a cron step.
+	if strings.HasPrefix(cronExpr, "@every ") && strings.HasSuffix(cronExpr, "m") {
+		minutes, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(cronExpr, "@every "), "m"))
+		if err != nil || minutes < 1 || minutes > 525600 {
+			return time.Time{}, fmt.Errorf("interval must be between 1 and 525600 minutes")
+		}
+		return from.Truncate(time.Minute).Add(time.Duration(minutes) * time.Minute), nil
+	}
 	sched, err := scheduledTestCronParser.Parse(cronExpr)
 	if err != nil {
 		return time.Time{}, err

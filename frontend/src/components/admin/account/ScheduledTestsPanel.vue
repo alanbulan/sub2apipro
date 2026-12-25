@@ -7,7 +7,7 @@
     @close="emit('close')"
   >
     <div class="space-y-4">
-      <p v-if="pelicanConfig" class="text-xs text-gray-500">{{ t('admin.accounts.pelicanTest.scheduleHint') }}</p>
+      <p v-if="pelicanConfig && !probeOnly" class="text-xs text-gray-500">{{ t('admin.accounts.pelicanTest.scheduleHint') }}</p>
       <!-- Add Plan Button -->
       <div class="flex items-center justify-between">
         <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -44,32 +44,7 @@
               :searchable="modelOptions.length > 5"
             />
           </div>
-          <div>
-            <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.cronExpression') }}
-              <HelpTooltip>
-                <template #trigger>
-                  <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                    ?
-                  </span>
-                </template>
-                <div class="space-y-1.5">
-                  <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                </div>
-              </HelpTooltip>
-            </label>
-            <Input
-              v-model="newPlan.cron_expression"
-              :placeholder="'*/30 * * * *'"
-              :hint="t('admin.scheduledTests.cronHelp')"
-            />
-          </div>
+          <ScheduledTimeField v-model="newPlan.cron_expression" :probe="newPelican.question_kind === STATE_PROBE_QUESTION" />
           <div>
             <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
               {{ t('admin.scheduledTests.maxResults') }}
@@ -112,7 +87,9 @@
             </div>
           </div>
         </div>
-        <PelicanTestFields v-if="pelicanConfig" v-model="newPelican" class="mt-3" />
+        <PelicanTestFields v-if="pelicanConfig && !probeOnly" v-model="newPelican" class="mt-3" />
+        <ProbeActionFields v-if="newPelican.question_kind === STATE_PROBE_QUESTION"
+          v-model:disable-on-degraded="newPlan.disableOnDegraded" v-model:webhook="newPlan.webhook" />
         <div class="mt-3 flex justify-end gap-2">
           <button
             @click="showAddForm = false; resetNewPlan()"
@@ -167,7 +144,10 @@
                   {{ plan.model_id }}
                 </div>
                 <div class="mt-0.5 font-mono text-xs text-gray-500 dark:text-gray-400">
-                  {{ plan.cron_expression }}
+                  {{ formatSchedule(plan.cron_expression) }}
+                </div>
+                <div v-if="plan.disable_on_degraded" class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                  {{ t('admin.scheduledTests.disableOnDegraded') }}<span v-if="plan.degraded_webhook_configured"> · Webhook</span>
                 </div>
               </div>
 
@@ -263,32 +243,7 @@
                   :searchable="modelOptions.length > 5"
                 />
               </div>
-              <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.cronExpression') }}
-                  <HelpTooltip>
-                    <template #trigger>
-                      <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                        ?
-                      </span>
-                    </template>
-                    <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                    </div>
-                  </HelpTooltip>
-                </label>
-                <Input
-                  v-model="editForm.cron_expression"
-                  :placeholder="'*/30 * * * *'"
-                  :hint="t('admin.scheduledTests.cronHelp')"
-                />
-              </div>
+              <ScheduledTimeField v-model="editForm.cron_expression" :probe="editPelican.question_kind === STATE_PROBE_QUESTION" />
               <div>
                 <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
                   {{ t('admin.scheduledTests.maxResults') }}
@@ -331,7 +286,10 @@
                 </div>
               </div>
             </div>
-            <PelicanTestFields v-if="pelicanConfig" v-model="editPelican" class="mt-3" />
+            <PelicanTestFields v-if="pelicanConfig && !probeOnly" v-model="editPelican" class="mt-3" />
+            <ProbeActionFields v-if="editPelican.question_kind === STATE_PROBE_QUESTION"
+              v-model:disable-on-degraded="editForm.disableOnDegraded" v-model:webhook="editForm.webhook"
+              :configured="plan.degraded_webhook_configured" />
             <div class="mt-3 flex justify-end gap-2">
               <button
                 @click="cancelEdit"
@@ -409,6 +367,9 @@
                   {{ t('admin.accounts.pelicanTest.preview') }}
                 </button>
                 <!-- Response / Error (collapsible) -->
+                <p v-if="result.degraded_action" class="mt-1 text-xs" :class="result.degraded_action === 'failed' ? 'text-red-600' : 'text-gray-600 dark:text-gray-300'">
+                  {{ t(`admin.scheduledTests.action.${result.degraded_action}`) }}
+                </p>
                 <div v-if="result.error_message && stateProbeVerdict(result) !== 'degraded'" class="mt-2">
                   <div
                     class="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
@@ -471,7 +432,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -484,6 +445,8 @@ import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime } from '@/utils/format'
 import PelicanTestFields from './PelicanTestFields.vue'
+import ProbeActionFields from './ProbeActionFields.vue'
+import ScheduledTimeField from './ScheduledTimeField.vue'
 import { STATE_PROBE_QUESTION, stateProbeVerdict, type StateProbeVerdict } from '@/utils/intelligenceTest'
 import type { PelicanTestConfig, ScheduledTestPlan, ScheduledTestResult } from '@/types'
 
@@ -528,6 +491,19 @@ const emit = defineEmits<{
 }>()
 
 const configDefaults = (): PelicanTestConfig => ({ prompt: '', reasoning_effort: 'medium', parallel_count: 1, ...props.pelicanConfig })
+const probeOnly = computed(() => props.pelicanConfig?.question_kind === STATE_PROBE_QUESTION)
+const formatSchedule = (expression: string) => expression.startsWith('@every ')
+  ? t('admin.scheduledTests.everyMinutes', { minutes: expression.slice(7, -1) })
+  : expression
+
+function probeActions(config: PelicanTestConfig, form: { disableOnDegraded: boolean; webhook?: string }) {
+  if (config.question_kind !== STATE_PROBE_QUESTION) return {}
+  return {
+    disable_on_degraded: form.disableOnDegraded,
+    degraded_webhook_url: form.disableOnDegraded ? form.webhook?.trim() : ''
+  }
+}
+
 const newPelican = ref(configDefaults())
 const editPelican = ref(configDefaults())
 
@@ -555,6 +531,8 @@ const deletingPlan = ref<ScheduledTestPlan | null>(null)
 const editingPlanId = ref<number | null>(null)
 const updating = ref(false)
 const editForm = reactive({
+  disableOnDegraded: false,
+  webhook: undefined as string | undefined,
   model_id: props.defaultModel || '',
   cron_expression: '*/30 * * * *',
   max_results: '100' as string,
@@ -563,6 +541,8 @@ const editForm = reactive({
 })
 
 const newPlan = reactive({
+  disableOnDegraded: true,
+  webhook: undefined as string | undefined,
   model_id: props.defaultModel || '',
   cron_expression: '*/30 * * * *',
   max_results: '100' as string,
@@ -570,10 +550,18 @@ const newPlan = reactive({
   auto_recover: false
 })
 
+watch(() => newPelican.value.question_kind, (kind) => {
+  if (kind === STATE_PROBE_QUESTION && newPlan.cron_expression === '*/30 * * * *') {
+    newPlan.cron_expression = '@every 30m'
+  }
+})
+
 const resetNewPlan = () => {
   newPlan.model_id = props.defaultModel || ''
   newPelican.value = configDefaults()
-  newPlan.cron_expression = '*/30 * * * *'
+  newPlan.cron_expression = probeOnly.value ? '@every 30m' : '*/30 * * * *'
+  newPlan.disableOnDegraded = true
+  newPlan.webhook = undefined
   newPlan.max_results = '100'
   newPlan.enabled = true
   newPlan.auto_recover = false
@@ -587,7 +575,9 @@ const loadPlans = async () => {
   try {
     const data = await adminAPI.scheduledTests.listByAccount(accountId)
     if (alive && props.show && props.accountId === accountId && revision === version) {
-      plans.value = data.filter((plan) => Boolean(plan.pelican_config) === Boolean(props.pelicanConfig))
+      plans.value = data.filter((plan) => probeOnly.value
+        ? plan.pelican_config?.question_kind === STATE_PROBE_QUESTION
+        : Boolean(plan.pelican_config) === Boolean(props.pelicanConfig))
       if (props.pelicanConfig && plans.value.length > 0 && expandedPlanId.value === null) {
         await expandPlan(plans.value[0].id)
       }
@@ -613,7 +603,7 @@ const handleCreate = async () => {
       enabled: newPlan.enabled,
       max_results: maxResults,
       auto_recover: props.pelicanConfig ? false : newPlan.auto_recover,
-      ...(props.pelicanConfig ? { pelican_config: newPelican.value } : {})
+      ...(props.pelicanConfig ? { pelican_config: newPelican.value, ...probeActions(newPelican.value, newPlan) } : {})
     })
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
@@ -648,6 +638,8 @@ const startEdit = (plan: ScheduledTestPlan) => {
   editForm.max_results = String(plan.max_results)
   editForm.enabled = plan.enabled
   editForm.auto_recover = plan.auto_recover
+  editForm.disableOnDegraded = !!plan.disable_on_degraded
+  editForm.webhook = undefined
   if (plan.pelican_config) editPelican.value = { ...plan.pelican_config }
 }
 
@@ -667,7 +659,7 @@ const handleEdit = async () => {
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
       auto_recover: props.pelicanConfig ? false : editForm.auto_recover,
-      ...(props.pelicanConfig ? { pelican_config: editPelican.value } : {})
+      ...(props.pelicanConfig ? { pelican_config: editPelican.value, ...probeActions(editPelican.value, editForm) } : {})
     })
     const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
     if (index !== -1) {

@@ -2555,6 +2555,8 @@ export interface TotpLogin2FARequest {
 export interface PelicanTestConfig { rule_name?: string; question_kind?: string; prompt: string; reasoning_effort: string; parallel_count: number; model_id?: string }
 
 export interface ScheduledTestPlan {
+  disable_on_degraded?: boolean
+  degraded_webhook_configured?: boolean
   pelican_config?: PelicanTestConfig | null
   id: number
   account_id: number
@@ -2570,6 +2572,7 @@ export interface ScheduledTestPlan {
 }
 
 export interface ScheduledTestResult {
+  degraded_action?: 'disabled' | 'pending' | 'sent' | 'failed'
   pelican_config?: PelicanTestConfig | null
   id: number
   plan_id: number
@@ -2583,6 +2586,8 @@ export interface ScheduledTestResult {
 }
 
 export interface CreateScheduledTestPlanRequest {
+  disable_on_degraded?: boolean
+  degraded_webhook_url?: string
   pelican_config?: PelicanTestConfig | null
   account_id: number
   model_id: string
@@ -2593,6 +2598,8 @@ export interface CreateScheduledTestPlanRequest {
 }
 
 export interface UpdateScheduledTestPlanRequest {
+  disable_on_degraded?: boolean
+  degraded_webhook_url?: string
   pelican_config?: PelicanTestConfig | null
   model_id?: string
   cron_expression?: string
