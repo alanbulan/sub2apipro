@@ -1,11 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { adminAPI } from '@/api/admin'
 import type { ScheduledTestPlan } from '@/types'
 import ScheduledTestsPanel from '../ScheduledTestsPanel.vue'
 import ProbeActionFields from '../ProbeActionFields.vue'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key })
+}))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 vi.mock('@/api/admin', () => ({ adminAPI: { scheduledTests: {
   listByAccount: vi.fn(), listResults: vi.fn(), create: vi.fn(), update: vi.fn()
@@ -29,6 +33,7 @@ function mountProbe(plans: ScheduledTestPlan[]) {
 }
 
 describe('scheduled probe actions', () => {
+  beforeEach(() => { setActivePinia(createPinia()) })
   afterEach(() => { vi.clearAllMocks() })
 
   it('creates one state probe with a minute interval and HTTPS webhook', async () => {

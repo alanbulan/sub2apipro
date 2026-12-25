@@ -492,7 +492,7 @@ const emit = defineEmits<{
 
 const configDefaults = (): PelicanTestConfig => ({ prompt: '', reasoning_effort: 'medium', parallel_count: 1, ...props.pelicanConfig })
 const probeOnly = computed(() => props.pelicanConfig?.question_kind === STATE_PROBE_QUESTION)
-const formatSchedule = (expression: string) => expression.startsWith('@every ')
+const formatSchedule = (expression?: string) => expression?.startsWith('@every ')
   ? t('admin.scheduledTests.everyMinutes', { minutes: expression.slice(7, -1) })
   : expression
 
