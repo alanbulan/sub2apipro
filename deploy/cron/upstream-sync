@@ -258,6 +258,33 @@ is_protected_path() {
   return 1
 }
 
+# The release job has write permission. Only its existing Go version assertion
+# may follow the toolchain selected by backend/go.mod during unattended sync.
+check_release_go_pin() {
+  python3 - "$BEFORE_HEAD" "$1" <<'PY'
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+base, target = sys.argv[1:]
+def read(ref, path):
+    if not ref:
+        return Path(path).read_bytes()
+    return subprocess.check_output(['git', 'show', f'{ref}:{path}'])
+
+release = '.github/workflows/release.yml'
+before = read(base, release)
+version = re.search(rb'^go ([0-9]+[.][0-9]+[.][0-9]+)$', read(target, 'backend/go.mod'), re.M)
+if not version:
+    raise SystemExit('Missing Go version')
+expected, count = re.subn(rb"(?m)^        run: go version [|] grep -q 'go[0-9]+[.][0-9]+[.][0-9]+'$",
+                          b"        run: go version | grep -q 'go" + version[1] + b"'", before)
+if count != 1 or read(target, release) != expected:
+    raise SystemExit('Unexpected release workflow change')
+PY
+}
+
 check_protected_changes() {
   changed_file="$1"
   protected_target="${2:-}"
@@ -267,6 +294,9 @@ check_protected_changes() {
       # Current canonical CI may evolve; required checks are validated as a
       # contract instead of retaining the old fork's append-only job history.
       case "$path" in
+        .github/workflows/release.yml)
+          check_release_go_pin "$protected_target" || fail 'protected release changes exceed the Go version pin'
+          continue ;;
         .github/workflows/backend-ci.yml|.github/workflows/security-scan.yml|.github/workflows/pro-ci.yml)
           if [ -n "$protected_target" ]; then
             python3 "$REPO_DIR/scripts/check-pro-contract.py" --ref "$protected_target" || fail 'candidate CI contract failed'

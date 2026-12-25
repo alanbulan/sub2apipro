@@ -119,6 +119,10 @@ async function fixture(t, { withChecker = false, workflowChange } = {}) {
   fs.cpSync(path.join(source, 'custom'), path.join(repo, 'custom'), {recursive:true});
   fs.mkdirSync(path.join(repo, 'scripts'), {recursive:true});
   fs.copyFileSync(path.join(source, 'scripts/check-pro-contract.py'), path.join(repo, 'scripts/check-pro-contract.py'));
+  fs.mkdirSync(path.join(repo, 'backend'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'backend/go.mod'), 'go 1.27.5');
+  fs.mkdirSync(path.join(repo, '.github/workflows'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.github/workflows/release.yml'), "        run: go version | grep -q 'go1.27.4'");
   for (const file of ['.github/workflows/backend-ci.yml','.github/workflows/security-scan.yml','.github/workflows/pro-ci.yml','.github/workflows/build-and-deploy.yml',
     'backend/internal/service/auth_feishu_auto.go','backend/internal/service/feishu_key_api.go','backend/internal/service/intelligence_schedule.go',
     'backend/internal/service/conversation_log.go','frontend/src/views/user/PoolDashboardView.vue','frontend/src/utils/authStorage.ts',
@@ -205,8 +209,16 @@ test('wrapper permits canonical CI line changes while required checks survive', 
   assert.equal(git(f.remote,['rev-parse','main']),f.candidate);
 });
 
+test('wrapper accepts only the release Go pin that matches go.mod', async t => {
+  const f = await fixture(t, {workflowChange: {name: 'release.yml', content: "        run: go version | grep -q 'go1.27.5'"}});
+  assert.equal(await f.invoke(), 0, f.state.log);
+  assert.equal(git(f.remote, ['rev-parse', 'main']), f.candidate);
+});
+
 test('wrapper rejects missing required checks and changes to protected deployment', async t => {
   for(const change of [
+    {name:'release.yml',content:"        run: go version | grep -q 'go1.27.6'"},
+    {name:'release.yml',content:"        run: go version | grep -q 'go1.27.5' && unexpected"},
     {name:'backend-ci.yml',content:'name: Replacement CI\n'},
     {name:'build-and-deploy.yml',content:'name: Unsafe replacement\n'},
   ]) {
