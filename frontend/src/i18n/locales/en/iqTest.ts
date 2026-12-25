@@ -25,7 +25,7 @@ export default {
 
         schedule: 'Scheduled tests',
         preview: 'View test result',
-        scheduleHint: 'Runs on the server according to Cron even after closing this page. Keeps 100 outputs by default (1–200 configurable).',
+        scheduleHint: 'Runs on the server on schedule even after closing this page. Keeps 100 outputs by default (1–200 configurable).',
         menu: 'Intelligence test',
         title: 'Intelligence test',
         subtitle: 'Choose a question and compare parallel responses',
@@ -70,7 +70,6 @@ export default {
         modeProbe: 'Quality check',
         probe: {
           intro: 'Sends two tiny requests and answers in seconds: mint a turn-state ticket, then continue with it. A new ticket on the continuation means the account is degraded.',
-          scheduleHint: 'To run it on a schedule: switch to "Question test" → "Scheduled tests" → "Add plan" and pick "Quality check" as the question.',
           unsupported: 'The probe only works for OpenAI subscription (OAuth) accounts. Use the question test for this account.',
           modelHint: 'Defaults to gpt-6-astra and follows the account model mapping. Free plans that do not support the model report "Model not supported".',
           start: 'Start check',

@@ -192,7 +192,6 @@ func (s *ScheduledTestRunnerService) runOnePlan(ctx context.Context, plan *Sched
 		if result.Status == "success" && plan.AutoRecover && plan.PelicanConfig == nil {
 			s.tryRecoverAccount(ctx, plan.AccountID, plan.ID)
 		}
-
 	}
 	nextRun, err := computeNextRun(plan.CronExpression, time.Now())
 	if err != nil {

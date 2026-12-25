@@ -64,6 +64,9 @@ func TestCanonicalMigrationScheduledProbeActions(t *testing.T) {
 	updated.Enabled = true
 	plan, err = plans.Update(ctx, updated)
 	require.NoError(t, err)
+	claimed, err := plans.ClaimRun(ctx, plan.ID, now.Add(time.Second), now.Add(10*time.Minute))
+	require.NoError(t, err)
+	require.True(t, claimed)
 
 	type outcome struct {
 		id  int64
@@ -81,6 +84,7 @@ func TestCanonicalMigrationScheduledProbeActions(t *testing.T) {
 	require.NoError(t, second.err)
 	require.NotEqual(t, first.id == 0, second.id == 0)
 	id = first.id + second.id
+	require.NoError(t, plans.UpdateAfterRun(ctx, plan.ID, now, now.Add(7*time.Minute), plan.UpdatedAt))
 	var statuses string
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT string_agg(status || '/' || schedulable::text, ',' ORDER BY id) FROM accounts WHERE id IN (1,2)`).Scan(&statuses))
 	require.Equal(t, "inactive/false,active/true", statuses)
@@ -112,4 +116,16 @@ func TestCanonicalMigrationScheduledProbeActions(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT webhook_url IS NOT NULL OR pelican_config::text LIKE '%private%'
 		FROM scheduled_probe_actions JOIN scheduled_test_results ON id = result_id WHERE id = $1`, id).Scan(&secretRetained))
 	require.False(t, secretRetained)
+
+	// Reproduce a process exit between the last POST and the database receipt.
+	_, err = db.ExecContext(ctx, `UPDATE scheduled_probe_actions SET delivery_status='pending',
+		webhook_url=$2, next_attempt_at=NOW() WHERE result_id=$1`, id, target)
+	require.NoError(t, err)
+	remaining, err = plans.ClaimProbeWebhook(ctx, 0)
+	require.NoError(t, err)
+	require.Nil(t, remaining, "an expired final lease must not cause a fourth POST")
+	var retired bool
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT webhook_url IS NULL AND delivery_status='failed'
+		FROM scheduled_probe_actions WHERE result_id=$1`, id).Scan(&retired))
+	require.True(t, retired)
 }

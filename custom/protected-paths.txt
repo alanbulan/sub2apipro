@@ -141,6 +141,14 @@ backend/migrations/231_white_label_legacy_defaults.sql
 backend/migrations/900_pro_canonical_policy_bridge.sql
 backend/internal/repository/canonical_upgrade_test.go
 backend/internal/service/intelligence_schedule_test.go
+backend/internal/repository/scheduled_probe_actions.go
+backend/internal/repository/scheduled_probe_actions_test.go
+backend/internal/service/scheduled_probe_actions.go
+backend/internal/service/scheduled_probe_actions_test.go
+backend/migrations/901_pro_scheduled_probe_actions.sql
+frontend/src/components/admin/account/ProbeActionFields.vue
+frontend/src/components/admin/account/ScheduledTimeField.vue
+frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.probe.spec.ts
 frontend/src/api/__tests__/intelligence.spec.ts
 scripts/check-pro-contract.py
 scripts/ci-failure-summary.py

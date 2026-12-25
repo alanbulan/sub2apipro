@@ -25,8 +25,10 @@ exact reported SHA. Preserve these Pro behaviors while accepting canonical fixes
   and admin-JWT single/batch issuance API that does not send mail.
 - User-scoped account pool, account names/quota and shared diagnostic modals.
   Account credentials, emails, proxies and upstream error bodies remain private.
-- Manual and scheduled IQ questions/probes, bounded execution and history. Do not
-  bring back old smart-operations, automatic penalties, ticket harvesting or bots.
+- Manual and scheduled IQ questions/probes, bounded execution and history. Preserve
+  per-plan minute intervals, optional deactivation and webhook delivery on a confirmed
+  scheduled state degradation. Manual checks and legacy plans are observation-only.
+  Keep the retired smart-operations, ticket harvesting and bot modules out of Pro.
 - Magpie desktop import from the API key row. Keep it independent of CC Switch
   and retain the button, translations and click regression when merging shared files.
 
@@ -34,7 +36,8 @@ Protected dedicated files stay byte-identical in unattended updates. Shared
 wiring, schemas, routes, translations and auth storage callers must merge both
 canonical changes and Pro behavior. CI definitions may change existing lines to
 follow current upstream, provided `scripts/check-pro-contract.py` still accepts
-required canonical and Pro checks. There is no append-only historical CI rule.
+required canonical and Pro checks. The wrapper permits only the Go version assertion
+in `release.yml` to follow the exact Go version in `backend/go.mod`.
 
 Never run tests, builds, dependency installs, code generation, typecheck or dev
 servers on this host, including worktrees. Use source inspection, formatting,

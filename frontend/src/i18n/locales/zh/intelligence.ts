@@ -1,7 +1,7 @@
 export default {
   "intelligence": {
     "title": "智商测试",
-    "description": "使用账号自身的模型通道测试。题目输出由人工查看；状态探针仅供参考，不自动处罚或修改账号。",
+    "description": "使用账号自身的模型通道测试。题目输出由人工查看。管理员可为定时质量检测设置降智停用和 Webhook 通知。",
     "question": "测试题目",
     "model": "模型",
     "reasoning": "推理强度",

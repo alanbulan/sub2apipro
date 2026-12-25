@@ -5,11 +5,66 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 )
+
+type scheduledProbeUpstream struct {
+	HTTPUpstream
+	states       []string
+	continuation string
+	streamEnds   bool
+}
+
+func (u *scheduledProbeUpstream) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+	u.states = append(u.states, req.Header.Get(openAICodexTurnStateHeader))
+	state := "first"
+	body := `data: {"type":"response.completed"}`
+	if len(u.states) > 1 {
+		state = u.continuation
+		if !u.streamEnds {
+			body = `data: {"type":"response.incomplete"}`
+		}
+	}
+	h := make(http.Header)
+	h.Set(openAICodexTurnStateHeader, state)
+	return &http.Response{StatusCode: http.StatusOK, Header: h, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestScheduledProbeUsesTwoCompletedShots(t *testing.T) {
+	accounts := &stubQuotaAccountRepo{accounts: map[int64]*Account{7: {
+		ID: 7, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive,
+		Credentials: map[string]any{"access_token": "fixture"},
+	}}}
+	plan := &ScheduledTestPlan{Enabled: true, AccountID: 7, DisableOnDegraded: true,
+		ModelID: OpenAICodexStateProbeDefaultModel, MaxResults: 50,
+		PelicanConfig: &PelicanTestConfig{QuestionKind: OpenAICodexStateProbeQuestionKind, ParallelCount: 1},
+	}
+	for _, tc := range []struct {
+		name, continuation string
+		complete, disable  bool
+	}{
+		{"replacement", "new", true, true},
+		{"unchanged", "first", true, false},
+		{"absent", "", true, false},
+		{"interrupted", "new", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := &scheduledProbeUpstream{continuation: tc.continuation, streamEnds: tc.complete}
+			svc := &AccountTestService{accountRepo: accounts,
+				openaiGatewayService: &OpenAIGatewayService{httpUpstream: upstream, accountRepo: accounts},
+			}
+			results, err := svc.RunIntelligencePlan(context.Background(), plan)
+			require.NoError(t, err)
+			require.Len(t, results, 1)
+			require.Equal(t, []string{"", "first"}, upstream.states)
+			require.Equal(t, tc.disable, shouldDisableDegradedAccount(plan, results[0]))
+		})
+	}
+}
 
 func TestScheduledProbeRequiresExplicitDegradation(t *testing.T) {
 	probe := &PelicanTestConfig{QuestionKind: OpenAICodexStateProbeQuestionKind, ParallelCount: 1}

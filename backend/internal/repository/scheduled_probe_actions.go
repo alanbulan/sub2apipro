@@ -76,20 +76,29 @@ func (r *scheduledTestPlanRepository) DisableForDegradedProbe(ctx context.Contex
 	return saved.ID, nil
 }
 
+const probeWebhookAttemptLimit = 3
+
 // A lease lets the next tick resume after a restart. The result ID is also the
 // receiver's idempotency key if the server stops after sending the POST.
 func (r *scheduledTestPlanRepository) ClaimProbeWebhook(ctx context.Context, resultID int64) (*service.ProbeWebhook, error) {
 	event := &service.ProbeWebhook{}
+	// An expired final lease means the last delivery could not be confirmed.
+	// Retire it even if that worker exited before writing its receipt.
 	err := r.db.QueryRowContext(ctx, `
-		WITH due AS (
+		WITH expired AS (
+			UPDATE scheduled_probe_actions SET delivery_status = 'failed', webhook_url = NULL
+			WHERE delivery_status = 'pending' AND next_attempt_at <= NOW() AND attempts >= $2
+			  AND ($1::bigint = 0 OR result_id = $1)
+		), due AS (
 			SELECT result_id FROM scheduled_probe_actions
-			WHERE delivery_status = 'pending' AND next_attempt_at <= NOW() AND ($1::bigint = 0 OR result_id = $1)
+			WHERE delivery_status = 'pending' AND next_attempt_at <= NOW() AND attempts < $2
+			  AND ($1::bigint = 0 OR result_id = $1)
 			ORDER BY next_attempt_at, result_id LIMIT 1 FOR UPDATE SKIP LOCKED
 		)
 		UPDATE scheduled_probe_actions a SET attempts = a.attempts + 1, next_attempt_at = NOW() + interval '45 seconds'
 		FROM due JOIN scheduled_test_results r ON r.id = due.result_id JOIN scheduled_test_plans p ON p.id = r.plan_id
 		WHERE a.result_id = due.result_id
-		RETURNING a.result_id, p.id, p.account_id, r.finished_at, a.webhook_url, a.attempts`, resultID).
+		RETURNING a.result_id, p.id, p.account_id, r.finished_at, a.webhook_url, a.attempts`, resultID, probeWebhookAttemptLimit).
 		Scan(&event.ResultID, &event.PlanID, &event.AccountID, &event.DetectedAt, &event.URL, &event.Attempt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -101,7 +110,7 @@ func (r *scheduledTestPlanRepository) FinishProbeWebhook(ctx context.Context, ev
 	status := "pending"
 	if sent {
 		status = "sent"
-	} else if event.Attempt >= 3 {
+	} else if event.Attempt >= probeWebhookAttemptLimit {
 		status = "failed"
 	}
 	_, err := r.db.ExecContext(ctx, `

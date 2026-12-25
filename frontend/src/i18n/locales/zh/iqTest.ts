@@ -25,7 +25,7 @@ export default {
 
         schedule: '定时测试',
         preview: '查看测试结果',
-        scheduleHint: '关闭网页后仍按 Cron 执行。默认保留最近 100 份结果，可设置 1–200 份。',
+        scheduleHint: '关闭网页后仍按计划执行。默认保留最近 100 份结果，可设置 1–200 份。',
         menu: '智商测试',
         title: '智商测试',
         subtitle: '选择题目并行测试，比较模型回答',
@@ -70,7 +70,6 @@ export default {
         modeProbe: '质量检测',
         probe: {
           intro: '只发两句极短的请求，几秒出结论：先裸发打一张门票，再带这张票续接一发，上游回了新门票就判为降智。',
-          scheduleHint: '想定时自动跑：切到「题目测试」→「定时测试」→「添加计划」，题目选「质量检测」。',
           unsupported: '质量检测只适用于 OpenAI 订阅（OAuth）账号，当前账号请用题目测试。',
           modelHint: '默认 gpt-6-astra，会按账号的模型映射转换；免费号不支持该模型时会提示「模型不支持」。',
           start: '开始质量检测',

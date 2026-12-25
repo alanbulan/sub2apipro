@@ -1,7 +1,7 @@
 export default {
   "intelligence": {
     "title": "Intelligence test",
-    "description": "Uses the account’s model transport. Review answers manually; the state probe is a heuristic and never changes account policy.",
+    "description": "Review answers from the account’s model manually. Admins can enable account deactivation and webhook notifications for scheduled quality checks.",
     "question": "Question",
     "model": "Model",
     "reasoning": "Reasoning effort",
